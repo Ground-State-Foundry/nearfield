@@ -6,7 +6,7 @@ By [Ground State Foundry](https://github.com/ground-state-foundry).
 
 - **Real time on a CPU:** about 0.2 s of compute per second of audio on one thread (onnxruntime, Intel Xeon Platinum 8488C).
 - **Beats Krisp and Sanas on Krisp's own benchmark:** on Krisp's public set of 265 real recordings, both models make fewer word errors than Krisp VI 2.5 and Sanas and let fewer background words through. See the table below.
-- **Two models, one switch:** `fast` (the default) has 48 ms of delay and, since v2.3.1, removes background noise hardest. `best` has 80 ms and lets fewer background words through. Same size, same speed.
+- **Two models, one switch:** `fast` (the default) has 48 ms of delay and, since v2.3.1, removes background noise hardest. `best` has 80 ms and keeps a little more of the caller. Same size, same speed.
 - **Small:** each model is one 2.5 MB ONNX file, about 628,000 weights, shipped inside the package. Nothing is downloaded at run time.
 - **16 kHz.** Phone lines (8 kHz) and wideband calls both work; audio at other rates is resampled in and out.
 - **Drop-in for [Pipecat](https://github.com/pipecat-ai/pipecat)** voice agents.
@@ -18,12 +18,13 @@ By [Ground State Foundry](https://github.com/ground-state-foundry).
 | # | Model* | Access | Word error rate | Background words let through, per minute |
 |---|---|---|---|---|
 | 1 | **Nearfield `best` (v2.3, 80 ms)** | **open** | **4.99%** | **0.36** |
-| 2 | **Nearfield `fast` (v2.3, 48 ms)** | **open** | **5.01%** | **0.70** |
-| 3 | Krisp VI 2.5 Default | paid | 5.30% | 1.52 |
-| 4 | Krisp VI 2.5 Lite | paid | 6.21% | 4.52 |
-| 5 | ai-coustics Voice Focus 2.2 L | paid | 6.84% | 0.66 |
-| 6 | Sanas Voice Isolation | paid | 9.38% | 13.76 |
-| 7 | DeepFilterNet3 | open | 13.30% | 22.77 |
+| 2 | Nearfield `fast` (v2.3, 48 ms; replaced by v2.3.1) | open | 5.01% | 0.70 |
+| 3 | **Nearfield `fast` (v2.3.1, 48 ms)** | **open** | **5.08%** | **0.01** |
+| 4 | Krisp VI 2.5 Default | paid | 5.30% | 1.52 |
+| 5 | Krisp VI 2.5 Lite | paid | 6.21% | 4.52 |
+| 6 | ai-coustics Voice Focus 2.2 L | paid | 6.84% | 0.66 |
+| 7 | Sanas Voice Isolation | paid | 9.38% | 13.76 |
+| 8 | DeepFilterNet3 | open | 13.30% | 22.77 |
 | | No filter | | 23.21% | 66.47 |
 
 <sub>* Open models under 50 MB and the paid filters (known sizes: Nearfield 2.5 MB, DeepFilterNet3 about 8 MB, ai-coustics Voice Focus 2.2 L about 20 MB; Krisp and Sanas do not publish one).</sub>
@@ -34,8 +35,9 @@ Word error rate by scenario:
 |---|---|---|---|
 | No filter | 29.31% | 25.13% | 3.82% |
 | Krisp VI 2.5 Default | 5.18% | 5.69% | 4.15% |
-| Nearfield `fast` | 4.77% | 5.24% | 4.66% |
-| Nearfield `best` | 5.05% | 5.12% | 4.38% |
+| Nearfield `fast` (v2.3) | 4.77% | 5.24% | 4.66% |
+| Nearfield `fast` (v2.3.1) | 5.23% | 5.12% | 4.64% |
+| Nearfield `best` (v2.3) | 5.05% | 5.12% | 4.38% |
 
 How to read it:
 
@@ -66,7 +68,7 @@ What it costs:
 
 - **A little of the caller.** Word error rate on those calls goes from 6.9% to 7.8% and the voice scores slightly lower: removing noise harder also takes a little of the voice.
 - **A little of the voice separation.** On the simulated-calls clips (scored without the clean-up stage), the share of caller words lost rises from 2.1% to 3.0% on clean calls, 18.9% to 23.4% with an equally loud background talker and 33.2% to 37.3% with babble.
-- **Not yet on Krisp's benchmark.** The real-recording table above and the `fast` row below are v2.3 figures; v2.3.1 `fast` has not been scored on that set yet.
+- **On Krisp's benchmark** (real recordings, table above) the word error rate moves from 5.01% to 5.08%, still below Krisp VI 2.5 (5.30%), while background words let through drop from 0.70 to 0.01 per minute: one word in the whole set.
 - **Noise under the caller's voice stays.** Noise at the same moment and pitch as the voice can only be turned down so far without cutting the voice; v2.3.1 is near that limit, like v2.3. What changed is the noise around the voice.
 
 If the voice matters more to you than the noise, stay on v2.3 (`pip install "nearfield @ git+https://github.com/ground-state-foundry/nearfield@v2.3.0"`) or use `best`.
@@ -140,10 +142,10 @@ The weights are open. The training code and data pipeline are not part of this r
 
 | | Delay | Word error rate | Background words per minute |
 |---|---|---|---|
-| `fast` (default) | 48 ms | 5.01% | 0.70 |
-| `best` | 80 ms | 4.99% | 0.36 |
+| `fast` (default, v2.3.1) | 48 ms | 5.08% | 0.01 |
+| `best` (v2.3) | 80 ms | 4.99% | 0.36 |
 
-Pick `fast` when every millisecond of the call matters. Pick `best` when callers are often in a room with other people talking and 32 ms more delay is acceptable: it lets about half as many background words through. Compute and size are the same.
+Pick `fast` for the least background: since v2.3.1 it removes noise and background voices hardest, at the cost of a little of the caller (see [What is new in v2.3.1](#what-is-new-in-v231)). Pick `best` when keeping every word of the caller matters most and 32 ms more delay is acceptable. Compute and size are the same.
 
 ```python
 Nearfield(model="best")
