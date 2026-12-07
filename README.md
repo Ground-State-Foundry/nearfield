@@ -6,7 +6,7 @@ By [Ground State Foundry](https://github.com/ground-state-foundry).
 
 - **Real time on a CPU:** about 0.2 s of compute per second of audio on one thread (onnxruntime, Intel Xeon Platinum 8488C).
 - **Beats Krisp and Sanas on Krisp's own benchmark:** on Krisp's public set of 265 real recordings, both models make fewer word errors than Krisp VI 2.5 and Sanas and let fewer background words through. See the table below.
-- **Two models, one switch:** `fast` (the default) has 48 ms of delay. `best` has 80 ms and lets fewer background words through. Same size, same speed.
+- **Two models, one switch:** `fast` (the default) has 48 ms of delay and, since v2.3.1, removes background noise hardest. `best` has 80 ms and lets fewer background words through. Same size, same speed.
 - **Small:** each model is one 2.5 MB ONNX file, about 628,000 weights, shipped inside the package. Nothing is downloaded at run time.
 - **16 kHz.** Phone lines (8 kHz) and wideband calls both work; audio at other rates is resampled in and out.
 - **Drop-in for [Pipecat](https://github.com/pipecat-ai/pipecat)** voice agents.
@@ -44,6 +44,32 @@ How to read it:
 - **Gaps of a few tenths of a point are within noise.** We have no error bars for this set. The lead over Krisp Default on words is small; the lead on background words is larger.
 - **v2.3 was tuned against this benchmark.** Its recordings were never used for training, but two rounds of changes to our training recipe were judged on it, and the `best` weights are the snapshot that scored best on it. Expect slightly worse on other recordings.
 - **Phone calls** have no background talker. No filter at all scores best there, and Krisp is a little ahead of us.
+
+## What is new in v2.3.1
+
+**`fast` removes background noise much more completely.** v2.3 turned noise down; v2.3.1 removes most of it between the caller's words and cuts sudden sounds (bangs, knocks, beeps) far harder. `best` is unchanged from v2.3.
+
+The new `fast` is the same network, retrained from v2.3 on about 210 hours of real, speech-free noise (DNS Challenge noise, FSD50K) plus generated beeps, alarms, fan and mains hum, typing and bangs, placed at the microphone as well as across the room. Training now also penalises noise left in the pauses, not only while the caller talks.
+
+Measured on 300 held-out noisy calls (noises from the FSD50K evaluation set: beeps and alarms, impulsive sounds, traffic, fans and engines, plus generated sounds; callers from LibriSpeech test-clean; none of it used in training), through the package with the clean-up stage on:
+
+| | v2.3 `fast` | v2.3.1 `fast` | No filter |
+|---|---|---|---|
+| Noise left in the caller's pauses, below the caller | 33.3 dB | **45.3 dB** | 8.9 dB |
+| Loudest sound left in the pauses, below the caller | 20.9 dB | **32.5 dB** | 0.4 dB |
+| Noise with no caller, how much is removed | 38 dB | **77 dB** | 0 dB |
+| DNSMOS background (BAK, higher is better) | 3.98 | **4.04** | 2.58 |
+| DNSMOS voice (SIG, higher is better) | **3.34** | 3.26 | 2.97 |
+| Word error rate (Whisper large-v3-turbo) | **6.9%** | 7.8% | 5.4% |
+
+What it costs:
+
+- **A little of the caller.** Word error rate on those calls goes from 6.9% to 7.8% and the voice scores slightly lower: removing noise harder also takes a little of the voice.
+- **A little of the voice separation.** On the simulated-calls clips (scored without the clean-up stage), the share of caller words lost rises from 2.1% to 3.0% on clean calls, 18.9% to 23.4% with an equally loud background talker and 33.2% to 37.3% with babble.
+- **Not yet on Krisp's benchmark.** The real-recording table above and the `fast` row below are v2.3 figures; v2.3.1 `fast` has not been scored on that set yet.
+- **Noise under the caller's voice stays.** Noise at the same moment and pitch as the voice can only be turned down so far without cutting the voice; v2.3.1 is near that limit, like v2.3. What changed is the noise around the voice.
+
+If the voice matters more to you than the noise, stay on v2.3 (`pip install "nearfield @ git+https://github.com/ground-state-foundry/nearfield@v2.3.0"`) or use `best`.
 
 ## What is new in v2.3
 
@@ -202,7 +228,7 @@ pip install "nearfield @ git+https://github.com/ground-state-foundry/nearfield@v
 
 ## Weights
 
-The models are `src/nearfield/nearfield-v2.3.onnx` (`fast`) and `src/nearfield/nearfield-v2.3-best.onnx` (`best`). Both install with the package and are attached to the [v2.3.0 release](https://github.com/ground-state-foundry/nearfield/releases/tag/v2.3.0). The v2.2 weights stay available from the `v2.2.0` tag. Set `NEARFIELD_MODEL=/path/to/file.onnx` to use a different copy of the chosen model.
+The models are `src/nearfield/nearfield-v2.3.1.onnx` (`fast`) and `src/nearfield/nearfield-v2.3-best.onnx` (`best`). Both install with the package and are attached to the [v2.3.1 release](https://github.com/ground-state-foundry/nearfield/releases/tag/v2.3.1). The v2.3 `fast` weights stay available from the `v2.3.0` tag, the v2.2 weights stay available from the `v2.2.0` tag. Set `NEARFIELD_MODEL=/path/to/file.onnx` to use a different copy of the chosen model.
 
 ## License
 
